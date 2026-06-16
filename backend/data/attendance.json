@@ -1,0 +1,12 @@
+[
+  {"emp_id": "001", "date": "2024-06-10", "check_in": "08:55", "check_out": "18:30", "status": "正常"},
+  {"emp_id": "001", "date": "2024-06-11", "check_in": "09:05", "check_out": "18:45", "status": "迟到"},
+  {"emp_id": "001", "date": "2024-06-12", "check_in": "08:45", "check_out": "19:00", "status": "加班"},
+  {"emp_id": "001", "date": "2024-06-13", "check_in": "08:50", "check_out": "18:20", "status": "正常"},
+  {"emp_id": "001", "date": "2024-06-14", "check_in": "09:10", "check_out": "18:15", "status": "迟到"},
+  {"emp_id": "002", "date": "2024-06-10", "check_in": "08:40", "check_out": "18:10", "status": "正常"},
+  {"emp_id": "002", "date": "2024-06-11", "check_in": "08:50", "check_out": "18:20", "status": "正常"},
+  {"emp_id": "002", "date": "2024-06-12", "check_in": "09:20", "check_out": "18:00", "status": "迟到"},
+  {"emp_id": "003", "date": "2024-06-10", "check_in": "08:30", "check_out": "18:05", "status": "正常"},
+  {"emp_id": "003", "date": "2024-06-11", "check_in": "08:45", "check_out": "18:30", "status": "正常"}
+]

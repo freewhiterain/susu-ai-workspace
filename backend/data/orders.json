@@ -1,0 +1,12 @@
+[
+  {"id": "O20240601001", "amount": 1280, "date": "2024-06-01", "customer": "A 科技公司", "status": "已完成"},
+  {"id": "O20240602002", "amount": 3500, "date": "2024-06-02", "customer": "B 贸易公司", "status": "已完成"},
+  {"id": "O20240603003", "amount": 890, "date": "2024-06-03", "customer": "C 网络公司", "status": "已完成"},
+  {"id": "O20240604004", "amount": 2100, "date": "2024-06-04", "customer": "D 教育集团", "status": "已完成"},
+  {"id": "O20240605005", "amount": 5600, "date": "2024-06-05", "customer": "E 医疗集团", "status": "已完成"},
+  {"id": "O20240606006", "amount": 1800, "date": "2024-06-06", "customer": "F 食品公司", "status": "进行中"},
+  {"id": "O20240607007", "amount": 4200, "date": "2024-06-07", "customer": "G 物流公司", "status": "已完成"},
+  {"id": "O20240608008", "amount": 750, "date": "2024-06-08", "customer": "H 零售连锁", "status": "已退款"},
+  {"id": "O20240609009", "amount": 3200, "date": "2024-06-09", "customer": "I 制造集团", "status": "已完成"},
+  {"id": "O20240610010", "amount": 2800, "date": "2024-06-10", "customer": "J 金融公司", "status": "已完成"}
+]
