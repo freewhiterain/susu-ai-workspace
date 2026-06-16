@@ -1,22 +1,22 @@
 @echo off
-:: 小苏 AI 助手启动脚本
+:: ?? AI ??????
 
 echo ====================================
-echo 小苏 AI 助手 - 后端启动
+echo ?? AI ?? - ????
 echo ====================================
 
 cd backend
 
 if not exist ".venv" (
-    echo 虚拟环境不存在，正在创建...
+    echo ????????????...
     uv venv .venv
 )
 
-echo 激活虚拟环境...
+echo ??????...
 call .venv\Scripts\activate.bat
 
-echo 检查依赖...
+echo ????...
 uv sync
 
-echo 启动 FastAPI 服务...
+echo ?? FastAPI ??...
 uv run uvicorn xiaosu.api.main:app --reload --host 0.0.0.0 --port 8000

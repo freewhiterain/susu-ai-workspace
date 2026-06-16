@@ -27,7 +27,7 @@ if errorlevel 1 (
     exit /b 1
 )
 
-pnpm --version >nul 2>&1
+call pnpm --version >nul 2>&1
 if errorlevel 1 (
     echo [ERROR] pnpm was not found. Install pnpm first.
     pause
@@ -48,7 +48,7 @@ if not exist "%ROOT%logs" mkdir "%ROOT%logs"
 echo [2/2] Preparing frontend...
 pushd "%FRONTEND%"
 if not exist "node_modules" (
-    pnpm install --ignore-scripts
+    call pnpm install --ignore-scripts
 )
 popd
 
@@ -57,7 +57,7 @@ echo Starting backend window...
 start "Xiaosu Backend" cmd /k "cd /d ""%BACKEND%"" && uv run uvicorn xiaosu.api.main:app --host 0.0.0.0 --port 8000 --reload"
 
 echo Starting frontend window...
-start "Xiaosu Frontend" cmd /k "cd /d ""%FRONTEND%"" && pnpm dev"
+start "Xiaosu Frontend" cmd /k "cd /d ""%FRONTEND%"" && call pnpm dev"
 
 echo.
 echo Backend:  http://localhost:8000
