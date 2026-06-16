@@ -48,10 +48,21 @@ async def lifespan(app: FastAPI):
 
     # 初始化
     print("正在初始化 LLM Provider...")
+    provider_type = os.getenv("LLM_PROVIDER", settings.DEFAULT_LLM_PROVIDER)
+    if provider_type == "anthropic":
+        api_key = os.getenv("ANTHROPIC_API_KEY") or settings.ANTHROPIC_API_KEY
+        model = os.getenv("ANTHROPIC_MODEL") or settings.ANTHROPIC_MODEL
+        base_url = None
+    else:
+        api_key = os.getenv("OPENAI_API_KEY") or settings.OPENAI_API_KEY
+        model = os.getenv("OPENAI_MODEL") or settings.OPENAI_MODEL
+        base_url = os.getenv("OPENAI_BASE_URL") or settings.OPENAI_BASE_URL
+
     llm_provider = get_llm_provider(
-        provider_type=os.getenv("LLM_PROVIDER", "mock"),
-        api_key=os.getenv("OPENAI_API_KEY"),
-        base_url=os.getenv("OPENAI_BASE_URL"),
+        provider_type=provider_type,
+        api_key=api_key,
+        base_url=base_url,
+        model=model,
     )
 
     print("正在初始化向量存储...")
