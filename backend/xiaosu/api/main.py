@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 from contextlib import asynccontextmanager
 
 from xiaosu.config import settings
@@ -39,6 +40,17 @@ from xiaosu.api.dingtalk_api import router as dingtalk_router
 llm_provider = None
 vector_store = None
 agent_executor = None
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+
+
+class SettingsPayload(BaseModel):
+    llm_provider: str = "mock"
+    api_key: str = ""
+    base_url: str = "https://api.openai.com/v1"
+    model: str = "gpt-4o-mini"
+    dingtalk_app_key: str = ""
+    dingtalk_app_secret: str = ""
+    dingtalk_webhook_secret: str = ""
 
 
 @asynccontextmanager
@@ -129,6 +141,46 @@ app.include_router(dingtalk_router)
 async def health_check():
     """健康检查"""
     return {"status": "ok", "service": "xiaosu-ai"}
+
+
+@app.post("/api/settings")
+async def save_settings(payload: SettingsPayload):
+    provider = payload.llm_provider.strip().lower()
+    if provider not in {"mock", "openai", "anthropic"}:
+        raise HTTPException(status_code=400, detail="Unsupported LLM provider")
+
+    is_openai = provider == "openai"
+    is_anthropic = provider == "anthropic"
+
+    env_lines = [
+        f"LLM_PROVIDER={provider}",
+        f"OPENAI_API_KEY={payload.api_key if is_openai else ''}",
+        f"OPENAI_BASE_URL={payload.base_url if is_openai else 'https://api.openai.com/v1'}",
+        f"OPENAI_MODEL={payload.model if is_openai else 'gpt-4o-mini'}",
+        f"ANTHROPIC_API_KEY={payload.api_key if is_anthropic else ''}",
+        f"ANTHROPIC_MODEL={payload.model if is_anthropic else 'claude-3-sonnet-20240229'}",
+        "CHROMA_DB_PATH=./data/chroma",
+        "CHROMA_COLLECTION_NAME=xiaosu_docs",
+        "DATABASE_URL=sqlite:///./data/xiaosu.db",
+        f"DINGTALK_APP_KEY={payload.dingtalk_app_key}",
+        f"DINGTALK_APP_SECRET={payload.dingtalk_app_secret}",
+        f"DINGTALK_WEBHOOK_SECRET={payload.dingtalk_webhook_secret}",
+        "BACKEND_HOST=0.0.0.0",
+        "BACKEND_PORT=8000",
+        "LOG_LEVEL=INFO",
+        "INTERNAL_API_BASE_URL=http://localhost:8000/api/internal",
+    ]
+
+    env_path = PROJECT_ROOT / ".env"
+    env_path.write_text("\n".join(env_lines) + "\n", encoding="utf-8")
+
+    return {
+        "success": True,
+        "data": {
+            "path": str(env_path),
+            "restart_required": True,
+        },
+    }
 
 
 @app.get("/api/employee/{emp_id}")

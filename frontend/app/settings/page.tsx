@@ -5,39 +5,96 @@ import Link from 'next/link';
 
 type Provider = 'mock' | 'openai' | 'anthropic';
 
+const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://127.0.0.1:8000';
+
+const providerModels: Record<Provider, string> = {
+  mock: 'mock',
+  openai: 'gpt-4o-mini',
+  anthropic: 'claude-3-sonnet-20240229',
+};
+
 export default function SettingsPage() {
   const [settings, setSettings] = useState({
     llm_provider: 'mock' as Provider,
-    openai_api_key: '',
-    openai_base_url: 'https://api.openai.com/v1',
-    openai_model: 'gpt-4o-mini',
-    anthropic_api_key: '',
-    anthropic_model: 'claude-3-sonnet-20240229',
+    api_key: '',
+    base_url: 'https://api.openai.com/v1',
+    model: providerModels.mock,
     dingtalk_app_key: '',
     dingtalk_app_secret: '',
     dingtalk_webhook_secret: '',
   });
 
-  const [saved, setSaved] = useState(false);
+  const [status, setStatus] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const needsApiKey = settings.llm_provider !== 'mock';
+  const isOpenAICompatible = settings.llm_provider === 'openai';
 
   const envPreview = useMemo(() => {
-    return [
-      `LLM_PROVIDER=${settings.llm_provider}`,
-      `OPENAI_API_KEY=${settings.openai_api_key || 'your-openai-api-key-here'}`,
-      `OPENAI_BASE_URL=${settings.openai_base_url}`,
-      `OPENAI_MODEL=${settings.openai_model}`,
-      `ANTHROPIC_API_KEY=${settings.anthropic_api_key || 'your-anthropic-api-key-here'}`,
-      `ANTHROPIC_MODEL=${settings.anthropic_model}`,
+    const lines = [`LLM_PROVIDER=${settings.llm_provider}`];
+
+    if (settings.llm_provider === 'openai') {
+      lines.push(
+        `OPENAI_API_KEY=${settings.api_key || 'your-api-key-here'}`,
+        `OPENAI_BASE_URL=${settings.base_url}`,
+        `OPENAI_MODEL=${settings.model}`,
+      );
+    }
+
+    if (settings.llm_provider === 'anthropic') {
+      lines.push(
+        `ANTHROPIC_API_KEY=${settings.api_key || 'your-api-key-here'}`,
+        `ANTHROPIC_MODEL=${settings.model}`,
+      );
+    }
+
+    lines.push(
       `DINGTALK_APP_KEY=${settings.dingtalk_app_key || 'your-dingtalk-app-key'}`,
       `DINGTALK_APP_SECRET=${settings.dingtalk_app_secret || 'your-dingtalk-app-secret'}`,
       `DINGTALK_WEBHOOK_SECRET=${settings.dingtalk_webhook_secret || 'your-dingtalk-webhook-secret'}`,
-    ].join('\n');
+    );
+
+    return lines.join('\n');
   }, [settings]);
 
+  const handleProviderChange = (provider: Provider) => {
+    setSettings({
+      ...settings,
+      llm_provider: provider,
+      api_key: '',
+      model: providerModels[provider],
+      base_url: provider === 'openai' ? settings.base_url || 'https://api.openai.com/v1' : settings.base_url,
+    });
+    setStatus('');
+  };
+
   const handleSave = async () => {
+    setSaving(true);
+    setStatus('');
+
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/settings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(settings),
+      });
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.detail || '保存失败');
+      }
+
+      setStatus('配置已保存到 .env，重启后端后生效。');
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : '保存失败，请检查后端是否启动。');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCopy = async () => {
     await navigator.clipboard?.writeText(envPreview).catch(() => undefined);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2200);
+    setStatus('配置已复制到剪贴板。');
   };
 
   return (
@@ -54,17 +111,15 @@ export default function SettingsPage() {
       </header>
 
       <main className="max-w-4xl mx-auto px-4 py-8">
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
+        <section className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
           <h2 className="text-lg font-semibold text-gray-900 mb-4">LLM 模型配置</h2>
 
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                默认模型提供商
-              </label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">默认模型提供商</label>
               <select
                 value={settings.llm_provider}
-                onChange={(event) => setSettings({ ...settings, llm_provider: event.target.value as Provider })}
+                onChange={(event) => handleProviderChange(event.target.value as Provider)}
                 className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <option value="mock">Mock（演示模式，无需 API Key）</option>
@@ -73,85 +128,55 @@ export default function SettingsPage() {
               </select>
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                OpenAI-compatible API 请求地址 Base URL
-              </label>
-              <input
-                type="url"
-                value={settings.openai_base_url}
-                onChange={(event) => setSettings({ ...settings, openai_base_url: event.target.value })}
-                placeholder="https://api.openai.com/v1"
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
-              />
-              <p className="mt-1 text-xs text-gray-500">
-                兼容 OpenAI 协议的服务也填这里，例如你的中转地址或私有模型网关。
-              </p>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                OpenAI-compatible 模型名
-              </label>
-              <input
-                type="text"
-                value={settings.openai_model}
-                onChange={(event) => setSettings({ ...settings, openai_model: event.target.value })}
-                placeholder="gpt-4o-mini"
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                OpenAI-compatible API Key
-              </label>
-              <input
-                type="password"
-                value={settings.openai_api_key}
-                onChange={(event) => setSettings({ ...settings, openai_api_key: event.target.value })}
-                placeholder="sk-..."
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {isOpenAICompatible && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Anthropic API Key
-                </label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">API 请求地址 Base URL</label>
                 <input
-                  type="password"
-                  value={settings.anthropic_api_key}
-                  onChange={(event) => setSettings({ ...settings, anthropic_api_key: event.target.value })}
-                  placeholder="sk-ant-..."
+                  type="url"
+                  value={settings.base_url}
+                  onChange={(event) => setSettings({ ...settings, base_url: event.target.value })}
+                  placeholder="https://api.openai.com/v1"
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
                 />
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Anthropic 模型名
-                </label>
-                <input
-                  type="text"
-                  value={settings.anthropic_model}
-                  onChange={(event) => setSettings({ ...settings, anthropic_model: event.target.value })}
-                  placeholder="claude-3-sonnet-20240229"
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
-                />
-              </div>
-            </div>
+            )}
+
+            {needsApiKey && (
+              <>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">模型名</label>
+                  <input
+                    type="text"
+                    value={settings.model}
+                    onChange={(event) => setSettings({ ...settings, model: event.target.value })}
+                    placeholder={providerModels[settings.llm_provider]}
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">API Key</label>
+                  <input
+                    type="password"
+                    value={settings.api_key}
+                    onChange={(event) => setSettings({ ...settings, api_key: event.target.value })}
+                    placeholder={settings.llm_provider === 'anthropic' ? 'sk-ant-...' : 'sk-...'}
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+                  />
+                </div>
+              </>
+            )}
           </div>
-        </div>
+        </section>
 
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
+        <section className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
           <h2 className="text-lg font-semibold text-gray-900 mb-4">钉钉机器人配置</h2>
 
           <div className="space-y-4">
             <div className="p-4 bg-blue-50 rounded-lg mb-4">
               <p className="text-sm text-blue-700">
-                钉钉需要在开发者后台创建企业内部应用，获取 AppKey 和 AppSecret。
-                Webhook 地址填写：<code className="bg-blue-100 px-1 rounded">http://你的域名/api/dingtalk/webhook</code>
+                Webhook 地址填写：
+                <code className="bg-blue-100 px-1 rounded">http://你的域名/api/dingtalk/webhook</code>
               </p>
             </div>
 
@@ -188,26 +213,34 @@ export default function SettingsPage() {
               />
             </div>
           </div>
-        </div>
+        </section>
 
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-3">写入 .env 的配置预览</h2>
-          <pre className="bg-gray-900 text-gray-100 rounded-lg p-4 text-xs overflow-x-auto whitespace-pre-wrap">{envPreview}</pre>
-          <p className="mt-3 text-sm text-gray-500">
-            浏览器不能直接改写本地 .env 文件。点击保存会复制这些配置，你需要粘贴到项目根目录的 .env 文件，然后重启后端。
-          </p>
-        </div>
+        <section className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
+          <h2 className="text-lg font-semibold text-gray-900 mb-3">将保存到 .env 的配置</h2>
+          <pre className="bg-gray-900 text-gray-100 rounded-lg p-4 text-xs overflow-x-auto whitespace-pre-wrap">
+            {envPreview}
+          </pre>
+        </section>
 
-        <div className="flex items-center justify-between">
-          <div className="text-sm text-gray-500">
-            后端实际读取的是项目根目录 `.env`，不是浏览器表单状态。
+        <div className="flex items-center justify-between gap-4">
+          <div className="text-sm text-gray-500">{status || '保存后需要重启后端服务才会生效。'}</div>
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="px-5 py-2.5 border border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50 transition-colors"
+            >
+              复制配置
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="px-6 py-2.5 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:opacity-60 transition-colors"
+            >
+              {saving ? '保存中...' : '保存'}
+            </button>
           </div>
-          <button
-            onClick={handleSave}
-            className="px-6 py-2.5 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors"
-          >
-            {saved ? '已复制到剪贴板' : '复制配置'}
-          </button>
         </div>
       </main>
     </div>
